@@ -1,0 +1,19 @@
+# Environment
+.env
+
+# Downloaded ML model (fetched by download_model.py, not versioned)
+models/*.task
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+
+# OS / editor cruft
+.DS_Store
+.vscode/
+.idea/
