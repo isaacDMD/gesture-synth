@@ -21,8 +21,13 @@ glide, no external MIDI synth/VST required).
 | index + pinky                   | La (A) |
 | thumb + index + pinky           | Si (B) |
 
-Left hand height selects **Low / Mid / High** octave (see the on-screen guide
-on the right edge of the video feed).
+Left hand height continuously controls **volume** (raise your hand = louder,
+lower it = quieter — see the gauge on the right edge of the video feed). All
+chords play at a single fixed octave (`FIXED_OCTAVE` in `.env`).
+
+Changing the right-hand gesture doesn't glide between chords: the sound cuts
+briefly (~50 ms) and re-attacks on the new chord, like releasing one piano key
+and pressing another.
 
 ## Setup
 
