@@ -109,7 +109,25 @@ MAX_VOICES = 3
 NOTE_SEMITONES = {
     "Do": 0, "Re": 2, "Mi": 4, "Fa": 5, "Sol": 7, "La": 9, "Si": 11,
 }
-CHORD_INTERVALS = [0, 4, 7]
+
+# Explicit per-chord voicing, root position only (no inversions), matching
+# the natural diatonic triads of the C major scale:
+#   Do  -> Do  Mi  Sol  (C major)
+#   Re  -> Re  Fa  La   (D minor)
+#   Mi  -> Mi  Sol Si   (E minor)
+#   Fa  -> Fa  La  Do   (F major)
+#   Sol -> Sol Si  Re   (G major)
+#   La  -> La  Do  Mi   (A minor)
+#   Si  -> Si  Re  Fa   (B diminished)
+CHORD_INTERVALS_BY_NAME = {
+    "Do": [0, 4, 7],   # major triad
+    "Re": [0, 3, 7],   # minor triad
+    "Mi": [0, 3, 7],   # minor triad
+    "Fa": [0, 4, 7],   # major triad
+    "Sol": [0, 4, 7],  # major triad
+    "La": [0, 3, 7],   # minor triad
+    "Si": [0, 3, 6],   # diminished triad
+}
 
 
 def midi_to_freq(midi_note: float) -> float:
@@ -120,8 +138,9 @@ def chord_frequencies(root_name: str):
     if root_name is None:
         return []
     root_semitone = NOTE_SEMITONES[root_name]
+    intervals = CHORD_INTERVALS_BY_NAME[root_name]
     freqs = []
-    for interval in CHORD_INTERVALS:
+    for interval in intervals:
         midi_note = 12 * (FIXED_OCTAVE + 1) + root_semitone + interval
         freqs.append(midi_to_freq(midi_note))
     return freqs
@@ -299,9 +318,8 @@ class SynthEngine:
 
             voice_wave = (
                 np.sin(inst_phase)
-                + 0.5 * np.sin(2.0 * inst_phase)
-                + 0.22 * np.sin(3.0 * inst_phase)
-            ) / 1.72
+                + 0.35 * np.sin(2.0 * inst_phase)
+            ) / 1.35
             mix += voice_wave
 
         if active_voice_count > 0:
@@ -352,13 +370,26 @@ def is_finger_raised(landmarks, tip_idx, pip_idx, margin=0.02):
 
 
 def is_thumb_raised(landmarks):
+    """
+    The thumb moves mostly sideways rather than vertically, so we use a
+    distance-based heuristic instead of a y-comparison. This compares the
+    thumb tip's distance from the far side of the palm (PINKY_MCP) against
+    the thumb's own base joint (THUMB_MCP) distance from that same point,
+    with a margin scaled to the hand's own size (wrist-to-middle-MCP span).
+    A far reference point plus a hand-size-normalized margin is far less
+    prone to false positives (thumb folded but still reading as "raised")
+    than a fixed-ratio comparison against a nearby joint -- which is what
+    was causing Fa (no thumb) to be misread as Sol (thumb included).
+    """
     def dist(a, b):
         return ((landmarks[a].x - landmarks[b].x) ** 2 +
                 (landmarks[a].y - landmarks[b].y) ** 2) ** 0.5
 
-    tip_dist = dist(THUMB_TIP, INDEX_MCP)
-    ip_dist = dist(THUMB_IP, INDEX_MCP)
-    return tip_dist > ip_dist * 1.15
+    palm_size = dist(WRIST, MIDDLE_MCP)
+    tip_to_pinky = dist(THUMB_TIP, PINKY_MCP)
+    base_to_pinky = dist(THUMB_MCP, PINKY_MCP)
+    margin = 0.15 * palm_size
+    return tip_to_pinky > base_to_pinky + margin
 
 
 def get_raised_fingers(landmarks):
